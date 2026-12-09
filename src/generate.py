@@ -5,11 +5,11 @@ import torch
 import yaml
 
 from mamba.model import MambaLM
-from src.tokenizer import CharTokenizer
+from src.tokenizer import TiktokenTokenizer
 
 
 def load_model(ckpt_path, tokenizer_path, cfg, device):
-    tokenizer = CharTokenizer.load(tokenizer_path)
+    tokenizer = TiktokenTokenizer.load(tokenizer_path)
     m = cfg["model"]
     model = MambaLM(
         vocab_size=tokenizer.vocab_size,
@@ -26,12 +26,14 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--config", default="configs/model.yaml")
     parser.add_argument("--ckpt", default="checkpoints/best.pt")
-    parser.add_argument("--tokenizer", default="checkpoints/tokenizer.json")
+    parser.add_argument("--tokenizer", default="checkpoints/tokenizer.txt")
     parser.add_argument("--prompt", default="\n")
     parser.add_argument("--max_new_tokens", type=int, default=200)
     parser.add_argument("--temperature", type=float, default=0.8)
     parser.add_argument("--top_k", type=int, default=None)
     parser.add_argument("--seed", type=int, default=1337)
+    parser.add_argument("--full", action="store_true",
+                        help="har step par poora sequence dobara (slow, reference)")
     args = parser.parse_args()
 
     with open(args.config, "r") as f:
@@ -41,13 +43,10 @@ def main():
     device = "cuda" if torch.cuda.is_available() else "cpu"
     model, tok = load_model(args.ckpt, args.tokenizer, cfg, device)
 
-    # prompt ke sab characters tokenizer mein hone chahiye
-    unknown = [c for c in args.prompt if c not in tok.stoi]
-    if unknown:
-        raise ValueError(f"Prompt mein training vocab se bahar characters: {unknown}")
-
     idx = torch.tensor([tok.encode(args.prompt)], dtype=torch.long, device=device)
-    out = model.generate(
+
+    gen = model.generate if args.full else model.generate_recurrent
+    out = gen(
         idx,
         max_new_tokens=args.max_new_tokens,
         temperature=args.temperature,

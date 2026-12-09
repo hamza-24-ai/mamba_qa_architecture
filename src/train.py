@@ -2,15 +2,17 @@
 import argparse
 import math
 import os
+import time
 import random
-
-import numpy as np
 import torch
+import torch.nn.functional as F
 import yaml
+import numpy as np
 
 from mamba.model import MambaLM
-from src.tokenizer import CharTokenizer
-from src.dataset import TokenDataset, train_val_split
+from src.dataset import MemmapDataset
+from src.tokenizer import TiktokenTokenizer
+
 
 
 def set_seed(seed):
@@ -26,6 +28,8 @@ def get_lr(step, base_lr, warmup, max_steps):
         return base_lr * (step + 1) / warmup
     progress = (step - warmup) / max(1, max_steps - warmup)
     return base_lr * 0.5 * (1 + math.cos(math.pi * min(progress, 1.0)))
+
+
 
 
 @torch.no_grad()
@@ -66,12 +70,9 @@ def main(config_path):
     with open(d["path"], "r", encoding="utf-8") as f:
         text = f.read()
 
-    tokenizer = CharTokenizer(text)
-    ids = tokenizer.encode(text)
-    tr_ids, va_ids = train_val_split(ids, float(d["val_frac"]))
-    train_ds = TokenDataset(tr_ids, d["seq_len"])
-    val_ds = TokenDataset(va_ids, d["seq_len"])
-
+    tokenizer = TiktokenTokenizer()
+    train_ds = MemmapDataset(os.path.join(d["dir"], "train.bin"), d["seq_len"])
+    val_ds = MemmapDataset(os.path.join(d["dir"], "val.bin"), d["seq_len"])
     model = MambaLM(
         vocab_size=tokenizer.vocab_size,
         d_model=m["d_model"], n_layers=m["n_layers"],
@@ -81,7 +82,7 @@ def main(config_path):
     optimizer = torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=wd)
 
     os.makedirs(t["out_dir"], exist_ok=True)
-    tokenizer.save(os.path.join(t["out_dir"], "tokenizer.json"))
+    tokenizer.save(os.path.join(t["out_dir"], "tokenizer.txt"))
     ckpt_path = os.path.join(t["out_dir"], "last.pt")
     best_path = os.path.join(t["out_dir"], "best.pt")
 

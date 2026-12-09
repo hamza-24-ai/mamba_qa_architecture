@@ -1,28 +1,16 @@
-# Virtual Environment
+# Virtual environment & Python cache
 venv/
 .venv/
-env/
-
-# Python Cache & Test Artifacts
 __pycache__/
 *.py[cod]
-*$py.class
 .pytest_cache/
-.coverage
-htmlcov/
 
-# Model Checkpoints & Processed Data
-checkpoints/
-*.pt
-*.pth
-*.safetensors
+# Processed datasets & model checkpoints (large binary files)
 data/processed/
+*.bin
+checkpoints/*.pt
+*.zip
 
-# Jupyter & Colab Checkpoints
-.ipynb_checkpoints/
-
-# Environment Variables & IDE Settings
-.env
-.vscode/
-.idea/
+# OS & Editor files
 .DS_Store
+Thumbs.db

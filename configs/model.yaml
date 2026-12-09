@@ -6,10 +6,14 @@ model:
   d_conv: 4
   expand: 2
 
+# data:
+#   path: "data/raw/input.txt"   # apni text file ka path (Drive se copy karein)
+#   seq_len: 128
+#   val_frac: 0.1
+
 data:
-  path: "data/raw/input.txt"   # apni text file ka path (Drive se copy karein)
+  dir: "data/processed"
   seq_len: 128
-  val_frac: 0.1
 
 train:
   batch_size: 32

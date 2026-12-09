@@ -1,30 +1,30 @@
+# 
+
 # src/tokenizer.py
-import json
+import tiktoken
 
 
-class CharTokenizer:
-    def __init__(self, text=None, chars=None):
-        if chars is None:
-            chars = sorted(set(text))
-        self.chars = chars
-        self.stoi = {ch: i for i, ch in enumerate(chars)}
-        self.itos = {i: ch for i, ch in enumerate(chars)}
+class TiktokenTokenizer:
+    def __init__(self, encoding_name="cl100k_base"):
+        self.encoding_name = encoding_name
+        self.enc = tiktoken.get_encoding(encoding_name)
 
     @property
     def vocab_size(self):
-        return len(self.chars)
+        return self.enc.n_vocab
 
     def encode(self, s):
-        return [self.stoi[c] for c in s]
+        return self.enc.encode(s, disallowed_special=())
 
     def decode(self, ids):
-        return "".join(self.itos[i] for i in ids)
+        return self.enc.decode(ids)
 
     def save(self, path):
+        # sirf naam save hota hai, poora vocab nahi
         with open(path, "w", encoding="utf-8") as f:
-            json.dump({"chars": self.chars}, f, ensure_ascii=False)
+            f.write(self.encoding_name)
 
     @classmethod
     def load(cls, path):
         with open(path, "r", encoding="utf-8") as f:
-            return cls(chars=json.load(f)["chars"])
+            return cls(f.read().strip())
