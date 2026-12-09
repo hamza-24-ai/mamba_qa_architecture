@@ -6,24 +6,19 @@ model:
   d_conv: 4
   expand: 2
 
-# data:
-#   path: "data/raw/input.txt"   # apni text file ka path (Drive se copy karein)
-#   seq_len: 128
-#   val_frac: 0.1
-
 data:
   dir: "data/processed"
-  seq_len: 128
+  seq_len: 256
 
 train:
   batch_size: 32
   lr: 3.0e-4
   weight_decay: 0.1
-  max_steps: 200
-  warmup_steps: 200
-  eval_every: 50
+  max_steps: 5000
+  warmup_steps: 250
+  eval_every: 250
   eval_iters: 20
-  save_every: 50
+  save_every: 500
   grad_clip: 1.0
   seed: 1337
   out_dir: "checkpoints"
