@@ -1,0 +1,28 @@
+# Virtual Environment
+venv/
+.venv/
+env/
+
+# Python Cache & Test Artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Model Checkpoints & Processed Data
+checkpoints/
+*.pt
+*.pth
+*.safetensors
+data/processed/
+
+# Jupyter & Colab Checkpoints
+.ipynb_checkpoints/
+
+# Environment Variables & IDE Settings
+.env
+.vscode/
+.idea/
+.DS_Store
