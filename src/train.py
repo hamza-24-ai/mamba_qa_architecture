@@ -2,17 +2,16 @@
 import argparse
 import math
 import os
-import time
 import random
+
+import numpy as np
 import torch
 import torch.nn.functional as F
 import yaml
-import numpy as np
 
 from mamba.model import MambaLM
 from src.dataset import MemmapDataset
 from src.tokenizer import TiktokenTokenizer
-
 
 
 def set_seed(seed):
@@ -30,8 +29,6 @@ def get_lr(step, base_lr, warmup, max_steps):
     return base_lr * 0.5 * (1 + math.cos(math.pi * min(progress, 1.0)))
 
 
-
-
 @torch.no_grad()
 def estimate_loss(model, dataset, batch_size, iters, device):
     model.eval()
@@ -39,9 +36,7 @@ def estimate_loss(model, dataset, batch_size, iters, device):
     for _ in range(iters):
         x, y = dataset.get_batch(batch_size, device)
         logits = model(x)
-        loss = torch.nn.functional.cross_entropy(
-            logits.reshape(-1, logits.size(-1)), y.reshape(-1)
-        )
+        loss = F.cross_entropy(logits.reshape(-1, logits.size(-1)), y.reshape(-1))
         losses.append(loss.item())
     model.train()
     return sum(losses) / len(losses)
@@ -67,12 +62,10 @@ def main(config_path):
     set_seed(t["seed"])
     device = "cuda" if torch.cuda.is_available() else "cpu"
 
-    with open(d["path"], "r", encoding="utf-8") as f:
-        text = f.read()
-
     tokenizer = TiktokenTokenizer()
     train_ds = MemmapDataset(os.path.join(d["dir"], "train.bin"), d["seq_len"])
     val_ds = MemmapDataset(os.path.join(d["dir"], "val.bin"), d["seq_len"])
+
     model = MambaLM(
         vocab_size=tokenizer.vocab_size,
         d_model=m["d_model"], n_layers=m["n_layers"],
@@ -94,7 +87,8 @@ def main(config_path):
         start_step, best_val = ck["step"], ck["best_val"]
         print(f"Resumed from step {start_step}")
 
-    print(f"vocab={tokenizer.vocab_size} params={sum(p.numel() for p in model.parameters())/1e6:.2f}M device={device}")
+    n_params = sum(p.numel() for p in model.parameters()) / 1e6
+    print(f"vocab={tokenizer.vocab_size} params={n_params:.2f}M device={device}")
 
     model.train()
     for step in range(start_step, t["max_steps"]):
@@ -103,9 +97,7 @@ def main(config_path):
 
         x, y = train_ds.get_batch(t["batch_size"], device)
         logits = model(x)
-        loss = torch.nn.functional.cross_entropy(
-            logits.reshape(-1, logits.size(-1)), y.reshape(-1)
-        )
+        loss = F.cross_entropy(logits.reshape(-1, logits.size(-1)), y.reshape(-1))
 
         optimizer.zero_grad(set_to_none=True)
         loss.backward()
