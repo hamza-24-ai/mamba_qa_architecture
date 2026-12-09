@@ -60,3 +60,35 @@ class MambaBlock(nn.Module):
         # gating
         y = y * F.silu(z)
         return self.out_proj(y)
+
+    def init_cache(self, batch_size, device, dtype):
+        conv_state = torch.zeros(batch_size, self.d_inner, self.d_conv - 1, device=device, dtype=dtype)
+        ssm_state = torch.zeros(batch_size, self.d_inner, self.d_state, device=device, dtype=dtype)
+        return conv_state, ssm_state
+
+    def step(self, u_t, cache):
+        # u_t: (b, d_model), ek hi token
+        conv_state, ssm_state = cache
+
+        xz = self.in_proj(u_t)                            # (b, 2*d_inner)
+        x, z = xz.chunk(2, dim=-1)                        # (b, d_inner)
+
+        # causal conv: pichle d_conv-1 inputs + current
+        window = torch.cat([conv_state, x.unsqueeze(-1)], dim=-1)   # (b, d_inner, d_conv)
+        w = self.conv1d.weight.squeeze(1)                            # (d_inner, d_conv)
+        x = (window * w).sum(-1) + self.conv1d.bias
+        conv_state = window[:, :, 1:]                                 # buffer aage khisko
+        x = F.silu(x)
+
+        x_dbl = self.x_proj(x)
+        dt, B, C = torch.split(x_dbl, [self.dt_rank, self.d_state, self.d_state], dim=-1)
+        delta = F.softplus(self.dt_proj(dt))              # (b, d_inner)
+        A = -torch.exp(self.A_log)                        # (d_inner, n)
+
+        dA = torch.exp(delta[:, :, None] * A)             # (b, d_inner, n)
+        dBx = delta[:, :, None] * B[:, None, :] * x[:, :, None]
+        ssm_state = dA * ssm_state + dBx
+        y = (ssm_state * C[:, None, :]).sum(-1) + x * self.D
+
+        y = y * F.silu(z)
+        return self.out_proj(y), (conv_state, ssm_state)

@@ -60,3 +60,36 @@ class MambaLM(nn.Module):
             next_id = torch.multinomial(probs, num_samples=1)
             idx = torch.cat([idx, next_id], dim=1)
         return idx
+
+    @torch.no_grad()
+    def step(self, token, caches):
+        # token: (b,) ids
+        x = self.embedding(token)                         # (b, d)
+        new_caches = []
+        for layer, cache in zip(self.layers, caches):
+            out, cache = layer.mixer.step(layer.norm(x), cache)
+            x = x + out
+            new_caches.append(cache)
+        x = self.norm_f(x)
+        return self.lm_head(x), new_caches
+
+    @torch.no_grad()
+    def generate_recurrent(self, idx, max_new_tokens=50, temperature=1.0, top_k=None):
+        b = idx.size(0)
+        device, dtype = idx.device, self.embedding.weight.dtype
+        caches = [layer.mixer.init_cache(b, device, dtype) for layer in self.layers]
+
+        # prompt ko ek ek token karke state mein daalo
+        logits = None
+        for t in range(idx.size(1)):
+            logits, caches = self.step(idx[:, t], caches)
+
+        for _ in range(max_new_tokens):
+            logits = logits / temperature
+            if top_k is not None:
+                v, _ = torch.topk(logits, top_k)
+                logits[logits < v[:, [-1]]] = -float("inf")
+            next_id = torch.multinomial(F.softmax(logits, dim=-1), num_samples=1)
+            idx = torch.cat([idx, next_id], dim=1)
+            logits, caches = self.step(next_id.squeeze(1), caches)
+        return idx
