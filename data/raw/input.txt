@@ -1,0 +1,74 @@
+Q: What is the Mamba architecture?
+A: Mamba is a sequence modeling architecture based on Selective State Space Models (SSMs) that achieves Transformer-level quality with linear-time scaling and constant memory per token during inference.
+
+Q: Why does Mamba scale linearly with sequence length while Transformers scale quadratically?
+A: Transformers compute pairwise self-attention across all previous tokens, requiring O(L^2) time and growing KV cache memory. Mamba compresses past context into a fixed-size hidden state vector, updating it in O(L) time with O(1) inference memory.
+
+Q: What makes a State Space Model "selective" in Mamba?
+A: Classical SSMs use time-invariant matrices A, B, and C that stay constant for every token. Mamba makes step size delta, input projection B, and output projection C functions of the current input token, letting the model decide what to remember or forget dynamically.
+
+Q: What is the role of the discretization step size delta in Mamba?
+A: Delta acts like an adaptive gate. When delta is large, the model resets its previous hidden state and focuses heavily on the current input token. When delta is small, it ignores the current noise and preserves long-term memory.
+
+Q: Why is the state matrix A initialized with negative values in Mamba?
+A: Matrix A controls how fast the hidden state decays over time. Initializing A with negative values like -1, -2, ..., -N ensures that exp(delta * A) stays strictly between 0 and 1, preventing numerical explosion and enabling multi-scale memory retention.
+
+Q: What does the 1D causal convolution layer do inside a MambaBlock?
+A: Before entering the selective scan, input x passes through a depthwise 1D convolution with kernel size 4 and left padding. This mixes each token with its immediate preceding 3 tokens to capture local n-gram patterns without leaking future tokens.
+
+Q: How does Mamba enforce causality so future tokens never affect past outputs?
+A: Mamba enforces causality in two places: first, the 1D convolution slices off right-side padding using [..., :L] so token t only sees t-3 through t; second, the selective scan processes tokens sequentially from t=0 to L-1.
+
+Q: What is the purpose of the gating branch z in MambaBlock?
+A: The input projection splits into two branches: x and z. After x passes through Conv1D and selective scan, it is multiplied element-wise by SiLU(z), acting like a SwiGLU gate that filters relevant features before the output projection.
+
+Q: Why does MambaLM use RMSNorm instead of standard LayerNorm?
+A: RMSNorm normalizes activations using only their root mean square without subtracting the mean, making it computationally faster while maintaining the same training stability across deep residual layers.
+
+Q: What is weight tying in MambaLM and why is it useful?
+A: Weight tying shares the same weight matrix between the input token embedding layer and the final linear language modeling head. This significantly reduces total parameter count and helps small language models generalize faster without overfitting.
+
+Q: How does the generate function in MambaLM produce text?
+A: During generation, the model runs in no_grad mode, extracts logits for the final token position, scales them by temperature, applies top-k filtering to remove low-probability noise, and samples the next token using softmax and multinomial sampling.
+
+Q: What does temperature control during text generation?
+A: Temperature scales the logits before softmax. A lower temperature below 1.0 makes predictions sharper and more deterministic, while a higher temperature above 1.0 flattens the distribution for more diverse or creative outputs.
+
+Q: What is the benefit of top-k sampling in autoregressive generation?
+A: Top-k sampling restricts token selection to only the k most probable next tokens by setting all other logits to negative infinity, preventing the model from sampling nonsensical low-probability characters.
+
+Q: Why is training Mamba's sequential Python loop slow on a CPU?
+A: A sequential loop over sequence length L creates and backpropagates through L separate small tensor graphs at every training step, causing heavy Python and PyTorch dispatcher overhead on a CPU, whereas GPUs execute tensor ops massively in parallel.
+
+Q: What is the role of AdamW optimizer in training MambaLM?
+A: AdamW adapts learning rates per parameter using momentum and variance estimates while decoupling weight decay from gradient updates, preventing weights from growing too large and reducing overfitting.
+
+Q: Why do we use linear warmup followed by cosine learning rate decay?
+A: Linear warmup gradually increases the learning rate during early steps so random initial weights do not destabilize, and cosine decay smoothly lowers the learning rate toward the end so the model converges into a sharp minimum.
+
+Q: What is gradient clipping and why is grad_clip set to 1.0?
+A: Gradient clipping rescales parameter gradients whenever their combined L2 norm exceeds 1.0, protecting the model from exploding gradients and sudden loss spikes during backpropagation through time.
+
+Q: What is the difference between training loss and validation loss?
+A: Training loss measures prediction error on the 90 percent of data the model actively learns from, while validation loss evaluates error on the unseen 10 percent split to verify true generalization rather than memorization.
+
+Q: Why do we save both last.pt and best.pt checkpoints during training?
+A: Saving last.pt every few hundred steps lets us resume interrupted training from the exact step and optimizer state, while best.pt preserves the weights that achieved the lowest validation loss before any overfitting occurred.
+
+Q: How does a character-level tokenizer work compared to a BPE subword tokenizer?
+A: A character-level tokenizer maps every individual character to a unique integer ID with a tiny vocabulary, whereas BPE subword tokenizers group common words and roots into single tokens, shortening sequence length and speeding up semantic learning.
+
+Q: What is the function of cross-entropy loss in language modeling?
+A: Cross-entropy loss compares the predicted probability distribution over the vocabulary at each position against the actual next token ID, penalizing the model whenever it assigns low probability to the true next token.
+
+Q: How do Pre-Norm residual connections help deep Mamba models train?
+A: Placing RMSNorm before each MambaBlock and adding the original input back via x + mixer(norm(x)) ensures an unobstructed identity path for gradients to flow from the final loss back to early layers.
+
+Q: What happens inside selective_scan at each time step t?
+A: At each step t, the scan computes discrete decay dA = exp(delta * A) and input term dBx = delta * B * x, updates the hidden state h = dA * h + dBx, projects h to output y using C, and finally adds the skip connection x * D.
+
+Q: Why is S4D initialization effective for long-range dependencies?
+A: S4D initializes the diagonal state matrix A with spaced negative integers -1 through -N, creating memory channels with varying decay rates so some slots retain distant context while others track immediate local changes.
+
+Q: How can Mamba be deployed on a GPU from VS Code using Google Colab?
+A: By pushing the repository to GitHub and connecting VS Code's Colab kernel or running a Colab notebook wrapper with a T4 GPU runtime, the exact same PyTorch training script executes orders of magnitude faster than on a local CPU.
