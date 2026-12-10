@@ -15,7 +15,7 @@ train:
   grad_accum: 4   
   lr: 3.0e-4
   weight_decay: 0.1
-  max_steps: 5000
+  max_steps: 15000
   warmup_steps: 250
   eval_every: 250
   eval_iters: 20
@@ -23,4 +23,4 @@ train:
   grad_clip: 1.0
   seed: 1337
   out_dir: "checkpoints"
-  resume: false
+  resume: true
