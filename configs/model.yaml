@@ -15,7 +15,7 @@ train:
   grad_accum: 4   
   lr: 3.0e-4
   weight_decay: 0.1
-  max_steps: 10000
+  max_steps: 18750
   warmup_steps: 250
   eval_every: 250
   eval_iters: 20
