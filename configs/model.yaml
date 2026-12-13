@@ -24,3 +24,20 @@ train:
   seed: 1337
   out_dir: "checkpoints"
   resume: true
+
+sft:
+  data_dir: "data/sft"
+  init_ckpt: "checkpoints/best.pt"   # pretrained weights
+  out_dir: "checkpoints"
+  batch_size: 8
+  grad_accum: 2
+  lr: 5.0e-5                         # pretraining se kam, catastrophic forgetting se bachne ke liye
+  weight_decay: 0.1
+  max_steps: 2000
+  warmup_steps: 100
+  eval_every: 200
+  eval_iters: 20
+  save_every: 400
+  grad_clip: 1.0
+  seed: 1337
+  resume: true
